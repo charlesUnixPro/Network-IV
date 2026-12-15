@@ -120,4 +120,38 @@ d 03374 040236
 
 
 
+###
+#
+# Theory about patches not shown on the listing.
+#
+# I believe the mismatches in RMOD between the annotated listing and the tape
+# are a result of keying errors applying the matches. The effect of these
+a incorrect patches is to make RMOD return the same value each call instead
+# of a pseudo-random number.
+#
+# RMOD is used by the "modify resonator" code (RMOD1). If the random number
+# generator is broken, that modify resonator code would not behave as 
+# expected.
+#
+# According to the listing, the modify resonator code is only used in MODE1,
+# implemented by setting MRFLG to -1. Examination of the tape shows that
+# this that setting of MFFLG has been disabled.
+#
+# I hypothesize that the annotated changes were keyed in and tested, and that
+# the modify resonator code was not producing the expected sounds. That was
+# then disabled as it was judged that that produced a better result.
+#
+#
+# These patches restore what I believe is the intended code, assuming that
+# the above fixes to RMOD have been applied.
+#
+
+# Restore MODE0 to Instrument 1 only
+#  STA 0,I1FLG
+#  MOV 0,0
+d 00537 040203
+d 00540 101000
+
+# Restore MODE1 to set MRFLG
+d 00560 040137
 

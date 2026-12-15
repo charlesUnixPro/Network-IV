@@ -78,7 +78,12 @@ A program to convert a .rb file into a formatted dump file.
 
 ### `final_patch.do`
 
-A set of bug fixes to `final.rb`.
+A set of bug fixes to `final.rb`. The last set of fixes includes
+a hypothetical fix to resotre code that is disabled despite major
+changes to the code in the listing annotations. A explination of
+my reasoning is in the comments with that patch set. I do not have
+access to a running NetworkIV machine to test if the fixes actually
+improve the sound effects.
 
 ### `final.sr`
 
