@@ -52,11 +52,12 @@
 # leaving it in the previous mode state.
 
 # Restore the documented behavior, change
-# 0450 STA 0,I2FLAG
+# 0540 STA 0,I2FLAG
 #  to
-# 0450 STA 0,I1FLG
+# 0540 STA 0,I1FLG
 
-d 00450 040203
+d 00537 040203
+d 00540 101000
 
 
 
