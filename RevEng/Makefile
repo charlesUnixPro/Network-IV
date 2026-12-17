@@ -22,8 +22,12 @@
 # tape_nw4_final_program_obj_read1.txt 
 #   tape.rb
 #   tape.dmp
+#
+# new.sr
+#   new.rb
+#   new.lst
 
-all:  NetworkIV test3 test3_re final 
+all:  NetworkIV test3 test3_re final new
 
 
 
@@ -33,7 +37,7 @@ all:  NetworkIV test3 test3_re final
 
 NetworkIV: NetworkIV.dmp
 
-NetworkIV.rb: NetworkIV.sr
+NetworkIV.rb NetworkIV.lst &: NetworkIV.sr
 	nova assemble.ini NetworkIV
 
 NetworkIV.dmp: NetworkIV.rb dumpObj
@@ -63,7 +67,7 @@ test3.sr : test3.rb obj2src
 
 test3_re: test3_re.dmp test3_re.dmp test3_re.sr
 
-test3_re.rb : test3_re.sr
+test3_re.rb test3_re.lst : test3_re.sr
 	nova assemble.ini test3_re
 
 test3_re.dmp : test3_re.rb dumpObj test3.dmp
@@ -77,12 +81,21 @@ test3_re.dmp : test3_re.rb dumpObj test3.dmp
 
 final : final.dmp
 
-final.rb : final.sr
+final.rb final.lst &: final.sr
 	nova assemble.ini final
 
 final.dmp : final.rb dumpObj
 	./dumpObj < final.rb | sort -n > final.dmp
 
+
+# new -- Release 6 of NetworkIV
+
+.PSUEDO: new
+
+new : new.rb new.lst
+
+new.rb new.lst &: new.sr
+	nova assemble.ini new
 
 # tape -- final version from tape
 
@@ -91,7 +104,7 @@ final.dmp : final.rb dumpObj
 tape: tape.dmp
 
 tape.rb : 
-	./txt2rb < tape_nw4_final_program_obj_read1.txt > tape.rb
+	./txt2rb < ../Code/tape_nw4_final_program_obj_read1.txt > tape.rb
 
 tape.dmp : tape.rb dumpObj
 	./dumpObj < tape.rb | sort -n > tape.dmp
@@ -118,5 +131,5 @@ clean :
 	rm -f test3_re.rb test3_re.lst test3_re.dmp
 	rm -f final.rb final.lst final.dmp
 	rm -f tape.rb tape.dmp
-	rm -r dumpObj txt2rb obj2src
-
+	rm -f dumpObj txt2rb obj2src loc2xy
+	rm -f new.lst new.rb

@@ -17,6 +17,11 @@ handwritten annotations and patches. The transcription has been
 verified by assembling it and comparing the generated binary code
 with tape_nw4_final_program_obj_read1.txt.
 
+`new.sr`
+
+Cleanup, improveded documentation, and bug fixed version of final.sr.
+Work in progress.
+
 `test3.sr`
 
 A disassembly of Code/tape_nw4_test3_read1.txt. (Generate with 
@@ -99,6 +104,11 @@ Makes:
 
 This is a transcription of NetworkIVprogramlisting.pdf, without the
 handwritten annotations and patches.
+
+### `new.sr`
+
+Cleanup, improveded documentation, and bug fixed version of final.sr.
+Work in progress.
 
 ### `Nova_Paper_Tapes/091-000002-07__Paper_Tape_Assembler__1969-1970.ab`
 

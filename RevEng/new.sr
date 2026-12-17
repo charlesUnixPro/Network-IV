@@ -207,6 +207,55 @@
 ; Page 0
 ;
 
+; Page 0 Description:
+; 
+; Location 0 is kept empty for the interrupt and the next location is the
+; pointer to the interrupt. Then there are a group of other pointers,
+; in this case, the list pointers, (some of the list pointers). Then
+; locations 20 through 37 are kept vacant since they are the auto index
+; registers. The next group from 40 to 56 are other pointers, in this
+; case, list pointers and the overflow constants which are set initially
+; to a fail safe level of 7. This guarantees that the program won't blow
+; up if for any reason you forget to load the data overlay. I should
+; Say at this point that the third part of the main program is the data
+; overlay which is simply the data in the list together with the overflow
+; constants and that constitutes the composition part or the music part
+; of the sound program. All of the sounds that are produced are
+; derived from data in those lists and this is a completely separate:
+; thing from the operating program. There can be an indefinite number
+; of separate overlays although only one more or less optimal one will be
+; provided but the option exists for this to be changed in the future.
+; 
+; At location 60 there are more pointers and these are mostly the sub-
+; routine pointers. At location 100 are various constants CSW0 through
+; CSW3, these are the current switch buffers. Number of current
+; switches, number of previous switches, number in the display list, etc.
+; Some constants for the life routine, various timers, various flags,
+; various masks, some constants. At location 169 are the life list
+; pointers, and the pointers to the instrument sub-routines. At location
+; 29% are some more timers. From here on mostly the locations used by the
+; function generators, the instrument flags, the modify flags, the
+; step count buffers, the E Speed buffers, the new pitch, new filter and
+; new envelope data buffers. At location 249 the addresses for the sound
+; instrument routines and a couple of miscellaneous ones, KSTAG and LMXT
+; which are used in the break and the limit routines that break you out of
+; stagnant life patterns. At location 260 some more function buffers, base
+; value for the four functions, displacement value for the four functions,
+; step count for the four functions. At location 300 the interrupt saves
+; accumulators and carry, the function flags, some more masks. At
+; location 340 is a group of constants which appear in the blob
+; program. Since the blob program was assembled separately space
+; is left for them. In the case of 341/342 and 344 through 346, those
+; have to be listed in this part of the program since they are
+; referenced and have to be in the assembly. At location 369 are the
+; constants which are used to generate the offsets in the life routine,
+; eight of these, for the eight possible offsets of a given bit. That concludes
+; the description of all the portions of the main program and the test program.
+; The blob part of the program will be discussed on a separate cassette as
+; well as some other material relevant to the sound data overlays. This
+; concludes the series of three cassettes which will be the description of
+; the main program.
+
 	.LOC	0
 
 	0
@@ -579,6 +628,88 @@ T8:	477	; /  +1,-1  SE
 ; INITIALIZATION AND EXECUTIVE ROUTINE
 ;
 
+; I would like to turn now to the beginning of the program, the main pro-
+; gram loop - the main executive program which is found at locations 0400.
+; This is the starting point of the program, and the first series of in-
+; structions is an initialization routine in which virtually everything
+; under the sun is set to zero, or else set to one, in the case of certain
+; values that have to count down - (that are decremented down and would
+; cause problems because of skips if they accidentally started at zero).
+; The next thing that is done is that real time clock is set. The real time
+; clock is controlled by the number in the location FREQ - this has to be a
+; 2 in order to produce a 100 cycle clock rate. The interrupt is then turned
+; on and the main program loop begun. The first thing you do is copy NLive
+; into RFLAG - this is the way in which the life routine is coupled to the
+; resonators, because as long as life is running, as long as NLive is nonzero,
+; the resonator routine will be run in the interrupt.
+; 
+; The routine, continuing at 473-500 is a timing routine which controls
+; the modification and mode control flags. There are five possible
+; modes of operation of the main program, and four possible modification
+; stakes so that permutation of that gives you many effective possible
+; modes that will be run before repeat. These routines are very straight-
+; forward ~- the one is simply a way of counting up to four and resetting,
+; and the other a way of counting up to five and resetting. There is a
+; series of skip tests which branch you out to the different modes at this
+; point. A typical mode, mode zero, is merely a sequence of flag settings.
+; The instruments are turned on and the modification of resonator flag is
+; set, or in the case of mode zero, instruments two and three are turned
+; off and instrument one is turned on. Mode one, instrument three is turn-
+; ed off, instruments one and two are turned on, and the resonator modifi-
+; cation is turned on and so on. This is able to be changed easily as there
+; are a lot of dummy locations for flag settings.
+; After one of these five possible routines is run, the exits all come to-
+; gether into EMODE. EMODE first of all computes a random setting of
+; the speed of the blob. It services RANDP with a new random number which
+; it sets up as a new mapping of switches into the display, and then it exits
+; to the routine called CALL. This routine is the beginning of the series
+; of subroutine calls, which is the heart of the main program... Most of
+; the subroutines are self controlling. If they have something to do,
+; they'll do it. If they don't, they know and exit. There are one or two
+; exceptions. In-the case of Read Switches (RDSW)...Read Switches is always
+; done, but the output of Read Switches is a setting of UPKFL, the unpack
+; flag, and only if the unpack flag is set, will Switch List (SWLST) be run.
+; Then BMAP is run, COPY is run, LIFE is run. Then a JSR@GPT is run, the
+; blob routine. The next three routines are Instrument I, Instrument 2, and
+; Instrument 3.
+; 
+; The following section is quite important because of its control function
+; in the visual part of the system: In order to have a smooth transition
+; between the blob and the life patterns, it is necessary for each to know
+; more or less what the other is doing. There is one anomaly, in that the
+; blob routine in order not to interfere with the life pattern or the
+; life routine does not primarily take any information from the life list.
+; It looks at NLIVE but it doesn't bother the actual live list or any of
+; the other life lists. It, on the other hand, does work directly with the
+; display list since that is the only way it can get anything displayed.
+; So that it is necessary in the case where life reaches a static pattern
+; to break out of that. Otherwise, the blob will not start because
+; once life goes to 0, the display list will still contain listings and
+; you can't simply $ the display list every time life goes to 0 or you will
+; never display anything except when life is on. So the break routine
+; looks to see if the value of NLIVE is the same as it was the previous
+; time around for a certain number of times and that certain number is
+; controlled by the location KSTAG. At the moment I think it is set at
+; 3777 octal. At any rate, if a life pattern happens to become static and
+; no one is in the room or no one is paying too much attention, rather than
+; have the whole system frozen just endlessly recomputing the static value,
+; after a certain number of generations it will break out and at this point
+; it will set the blob flags to begin and clear LIFE and DISP.
+; 
+; There is one final routine which is called LIMIT. This is a way of
+; stopping the life after a certain number of generations taking care
+; of oscillating patterns. Certain oscillating patterns oscillate
+; between two or three successive values so that the break routine will
+; not detect a stagnant condition, but LIMIT will guarantee that after
+; some period of time, life will be terminated and the flow of the entire
+; system will go on.
+; 
+; The blob speed routine is a very simple matter of taking a random number
+; in this case the value of location 0, the last interrupt return address,
+; and masking it off and using it to control the location, actually it is
+; pointed to by MMIPT which is one of the time controls of blob.
+; 
+
 	.LOC 400
 
 START:	SUBO	0,0	; CLEAR AC + ZERO
@@ -890,7 +1021,83 @@ BACK:	BEGIN
 	132400	; 776
 	101100	; 777
 
-;SUBROUTINE TO READ TOUCH PLATE SWITCHES
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; RDW - Subroutine to read touch plate switches
+;
+; The following is a discussion of the subroutine which reads the touch
+; plate switches.
+; 
+; This subroutine beginning at location 1000 is run each time the main
+; program loop is run. The manner in which the switches are read and the
+; decision made as to whether to unpack them or not is as follows:  A
+; word is read into an accumulator, another accumulator is loaded with
+; the previous value of that word, one is subtracted from the other and
+; if there is any difference, a flag is set. All four words are then
+; read with current values being loaded into the locations CSW0, CSW1,
+; CSW2 and CSW3 after the comparison has been made. If at the end of
+; this routine any word was different from its previous value, another
+; accumulator will have been set and will constitute a flag which will
+; indicate a difference in the setting of the switches has occurred and
+; the program will then decide in the main program loop whether to call
+; the unpacking routine.
+;
+; The next routine beginning at location 1100, the next subroutine, is
+; the unpacking and listing in the form of coordinates. This routine is
+; operated in the following manner: Pointers are set for the two lists,
+; two lists are kept - the current switch list and the previous switch
+; list - at the moment we are not really using the information in the
+; previous switch list for anything but at the time the routine was
+; written, it seemed like a good idea to have the information available.
+; The transfer is not accomplished by copying but simply by switching
+; pointers so that the routine begins by setting the pointers so that
+; the current switch pointer now points to the old switch list and not
+; the one that is going to be loaded. A word is then gotten, CSW0 for
+; example, and the unpack subroutine is called. This subroutine operates
+; by using a floating 16 bit accumulator which is either incremented or
+; it has a constant added to it in such a way as to increment the least
+; significant bit of the left hand byte. If you remember from the
+; hardware description, the format of a coordinate pair is uses left
+; and the right bytes and a meaningful coordinate pair involves the
+; four least significant bits of the left byte as "X" and the six least
+; significant of the right byte as "Y". Any other bits are simply lost
+; in the output since it is not possible to address a lamp at any other
+; location. Carry-outs cause the display to wrap in X and/or Y. The
+; unpack subroutine shifts left each bit in the original 16-bit packed
+; word that comes from a given set of 16 switches and everytime carry
+; is found to have been set, the current value is loaded in the list.
+; The floating accumulator is incremented for each shift, and each time
+; it has been incremented through 8 shifts then the constant is added
+; to increment the X byte. Assuming that there were 16 bits all set,
+; 16 entries would have then been made in the list. Finally after this
+; unpacking has been done four times, the list will then consist of
+; coordinate pairs taken by copying the current value of the floating
+; accumulator at each location of the auto index so that the list now
+; consists of formatted coordinate pairs in what will be called lamp
+; coordinates. Outputting one of these listings would cause a lamp
+; at that particular location to light. The initial treatment of the
+; switch panel is that its origin be coincedent with the origin of the
+; display. That is, the lower left corner of both would correspond but
+; at a later part in the program, a mapping operation is done so that
+; the 64 bits of the switch array can appear anywhere in the lamp array.
+; 
+; The next routine does this mapping. It is called DMAP 1. This is a
+; very simple routine which merely transfers the listings in the current
+; switch list into a temporary list adding a constant to them at the time
+; and then masking the sum in order to eliminate the superfluous carry
+; outs from the X and Y bytes. The value of this constant KMAP is
+; controlled by another part of the background program and at the moment
+; it is set to a random value each time the mode changes.
+; 
+; The next routine "copy" accomplishes the actual copying of the switch
+; list into the live list. The reason for having the copy subroutine at
+; all is simply because a great deal of confusion would occur if bits were
+; put into the live list that were already alive so that the copying is
+; actually a comparison and then a copy. Each bit in the temp list is
+; used to search the live list to see if it is already there and only if
+; it isn't there is it added onto the end of the live list. Without this,
+; the live list would grow uncontrollably, choking up the life subroutine.
+; 
 
 	.LOC	1000
 
@@ -1123,13 +1330,17 @@ KVAR:	177740
 	115020	; 001236
 	123402	; 001237
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; RRAND - Subroutine to read rnadom from analog input
+;
+
 	.LOC	1240
 
 ; XXX Dead code
 ; XXX THIS SUBROUTINE IS CROSSED OUT ON THE LISTING
 ; XXX AND IS NOT REFERENCED IN THE CODE
 
-; SUBROUTINE TO READ RNADOM FROM ANALOG INPUT
 
 RRAND:	STA	3,RNDSV
 	SUBO	0,0
@@ -1232,6 +1443,11 @@ RNDSV:	000654	; XXX TAPE should be zero
 	000001	; 0011376
 	046022	; 0011377
 
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; DMAP1
+;
 
 	.LOC	1400
 
@@ -1372,7 +1588,10 @@ NDSPM:	0
 	000045	; 001576
 	000072	; 001577
 
-;SUBROUTINE TO COPY MAPPED SWLIST INTO LIVELIST
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; COPY: Subroutine to copy mapped swlist into livelist
+;
 
 	.LOC	1600
 
@@ -1524,6 +1743,55 @@ DUP:	LDA	1,@20	; \
 ;
 ; Interrupt handler
 ;
+; The following is a discussion of the interrupt routine. The interrupt
+; routine is a portion of the main program that is probably the most crucial
+; of all in the successful operation of the piece. Only by having the.
+; interrupt run regularly at a time controlled by the clock in the computer,
+; is it possible for events to seem to take place at a fairly consistent rate
+; of speed. The clock, in other words, controls the viewer's perception
+; of real time and those events which are desired to take place at a rate
+; which does not vary because of the load the program has to compute are ~
+; assigned to the interrupt. At the beginning of the interrupt routine,
+; the first thing that occurs is that the accumulators and carry are saved.
+; Then a number of timing locations are either incremented or decremented
+; according to what the requirements of the background program will be. The
+; first of these TIM1, TIM2, TIM3 and TIM4, are used to control the
+; functions which occur later in the interrupt program. DTIME is a timer:
+; which controls the rate at which the map subroutine will choose another
+; place to map the switches into the display or another offset. STIME
+; is a free running timer which is looked at in order to determine if
+; it is time to output sound this particular interrupt cycle or not. The
+; sound routine is only run once every eight interrupts. X time, Y time
+; and Z time are times used by the blob routine to control the translational
+; rate of the blob, the rate at which its direction changes and the rate
+; at which it grows and dies.
+; 
+; After the TICK routine at which the time is updated has occurred, the
+; first thing that is done (this is done every interrupt) is that the
+; display is output. The display is output by first of all clearing
+; the whole display and then outputting the current display list.
+; 
+; This is as good a place as any to discuss the technique of input/output
+; instruction handling. In the case of display, it is necessary to set
+; an accumulator to 140000, output that into the C register on the 1/0
+; Board in the computer. This will enable the display clearing to occur.
+; This is accomplished by a P pulse (the instruction is a DOCP AC,76)..
+; This generates the clear pulse to the whole display. Then the lists
+; are initialized or if there is nothing in the display list, an exit
+; is made down to the resonator routine. If there is something in
+; the display list to output, the C register on the I/O Board is then
+; set to enable L pulses, light pulses. That is done by setting an
+; accumulator to 040000 and issuing a DOC without a P, DOC AC,76,
+; followed by the loop in which each lamp coordinate pair is output.
+; A very important point here is that there is a good deal of propo-
+; gation delay in the logic so that the DOA AC,76 which outputs the
+; lamp coordinates has to be followed by an NIOP 76 so that the actual
+; P pulse which lights the lamp will not get there until after the logic
+; has settled down in the state that address the proper lamps. When
+; this is completed, the interrupt then moves on to the reson routine.
+; In all input-output operations the "76" is the device address of
+; the whole light-sound system.
+;
 
 	.LOC	2000
 
@@ -1591,6 +1859,117 @@ RET.:	RET	; POINTER TO RETURN (OUT OF PC RANGE)
 	125005	; 002065 
 	001400	; 002066 
 	030047	; 002067 
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; RESON
+;
+; We've now reached the part called the Reson Routine. In this routine
+; the resonators are called output, and the timing is controlled which regu-
+; lates the duration or the time that must elapse before another resonator
+; will be output. Now, the way this works is best understood by consider-
+; ing the format of a listing in the resonator list. The left hand six
+; bits will be the resonator address and in order to trigger the resonator
+; all that is necessary is to address it. The 10 rightmost bits in the
+; instruction word are therefore meaningless as output, and in this case
+; are used to contain a number which represents the duration of that particular
+; resonator event in interrupt cycles. This number is put into RTIME at
+; the time Reson is on and will then be counted down at the rate of the
+; interrupt, and when it bumps out at 0, the next listing will be extracted
+; from the resonator list and output. There is a resonator modifier routine
+; which is controlled by a flag that is set by the main program. This provides
+; for the following servicing of the resonator list: The word is taken out,
+; -and if the flag is set, the duration part of the word is temporarily held
+; while the previous duration is looked up from its buffer, and if the flag is
+; set, the decision is made to use the previous duration. This previous
+; duration is not necessarily the previous event, but it may be the previous
+; one left from the last time the list was run - the last time the resonator
+; output was achieved. I should note at this point that the resonators are
+; coupled to the switches by the following means, (by software means). Whenever
+; there is anything in the live list or when NLive is nonzero, NLive is actually
+; RFLAG - it's not actually RFLAG, but NLive is copied into RFLAG every time
+; the main program is run, so that when anyone is pushing the switches down,
+; or as soon as bits appear in the live list RFLAG is going to get set, consequently
+; the resonator part of the routine will be activated. If MRFLG, which is
+; the modify resonator flag happens to be set at the same time, what happens
+; is that the duration part of a resonator command is stripped and held and
+; shifted by one so that the list is constantly shifting its duration arguments
+; and its address arguments. This causes a fairly short resonator list to
+; have its effect multiplied and many many possible combinations of rhythm-
+; ic patterns will occur. The operation of the routine is perfectly
+; straightforward with those considerations in mind. RSHFT is the little
+; routine that does the swapping. ROUT sets up the C register on the
+; Computer I/O Board with 0's so that a DOC is output to set up with
+; and a DOBP will then pulse the resonator. Now, one final note: this
+; routine guarantees that bit 0 of the output word is always set so that
+; if for any reason a resonator address comes up without a one in the first
+; bit, the routine will supply it. In the sound routine which is, as mentioned
+; before, only run every eight times the interrupt is run, you look at the
+; current value of STIME, masking out all but the last three bits, and only
+; proceed if the last three bits happen to be zero, which will occur once every
+; eight times.
+; 
+; Now, the sound routine is a fairly long series of routines run depending
+; on whether or not the function flags are set. The function flags
+; are set by the background program in the instrument routines, instruments
+; one through three. Instruments one through three control the timing of
+; sound events for themselves and only set their appropriate flags when it is
+; time to begin a new event, thus communicating to the interrupt program
+; the necessity of updating the value of the function. Now there are four
+; function routines which are identical and they are run successively if
+; the flags are set, (actually function four is a dummy since there is
+; really no function four routine in the program, but it is there in case
+; in the future it might be desirable to have another function). They are
+; called functions because they represent, in the ultimate sense, a voltage
+; function of time, which is produced by the synthesizer, and these func-
+; tions will in practice all be ramps, either up or down. The function
+; routine is a general purpose routine. It can be handed a base value and
+; a displacement, and a number of steps to carry out the servicing of the
+; arithmetic addition or subtraction of the displacement to the base value,
+; so that the function routine does not really care what the values are,
+; it just is handed them by the background program and the flag is set.
+; 
+; It then begins to operate on them. The values will actually be output
+; by the interrupt routine, but the interrupt routine does not control the
+; settings of new pitch or filter settings or any of the other data that
+; instrument one through three routines control, but only the time dependent
+; servicing of the values of the so-called envelope functions which are their
+; prime reason for existing.
+;
+; Now let's take a look at just one function routine in detail and see what
+; happens. First of all, you look at the function flag and see if it is
+; set. The function is really dependent on the displacement. If the
+; displacement is one, the ramp will go as slow as one value out of the
+; 1624 possible values that the ten-bit converters.can put out, and at the
+; rate the interrupt runs, that takes about 10 seconds. This, of course,
+; would be with a full or zero value of the base value. The case of function
+; one, F1BSE is the base value. F1DSP is the displacement. F1DSP is a
+; signed number, and if it is plus it will increase the base value, if it
+; is minus, it will decrease it. F1TOT is a decrementing location which is
+; loaded with a number which represents the number of times the displacement
+; is to be added or subtracted. In the case of instruments one and three,
+; the ramp functions are all automatic - they start at a level and decay
+; downward. So that, just to make it simple, every time an event is initiated
+; and the function flag is set, a value of F1TOT is set which is sufficient
+; to guarantee that the decay will run its full course. In the case of
+; instrument two, since instrument two can generate up and down going ramps,
+; this will be discussed more fully when they talk about the instrument two
+; routine, but instrument two will take the displacement value and divide it
+; into the change or the difference between the new base values in order to
+; come up with an approximate number of steps, and that number will be handed
+; to the interrupt routine in the form of F1, or in this case, F2TOT. At any
+; rate, the function routine has one very important task - it checks F1BSE
+; for overflow or for zero. If F1BSE ever becomes negative after the
+; subtraction of a displacement, it will just simply set itself at zero. If
+; it ever overflows, as shown by a carry out into the eleventh significant
+; bit, it will set itself to maximum and turn its own flag off so that the
+; thing will not waste computing time once a ramp has gone as far as it can
+; go. Function two, function three and function four are identical with the
+; exception of function four, which is really a dummy. When this is concluded
+; the accumulators and carry are restored, the clock is reset, the interrupt
+; is turned back on and the interrupt gets back to the main program by an
+; indirect jump through zero.
+;
 
 	.LOC	2070
 
@@ -1663,6 +2042,11 @@ REST.:	RESTR
 	002164	; 002156 
 	000057	; 002157 
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; FUNC1
+;
+
 	.LOC	2160
 
 FUNC1:	LDA	0,F1FLGA	; IS FUNC1 FLAG SET? ONLY DO
@@ -1711,6 +2095,11 @@ FMAX.:	FMAX
 	126400	; 002217 
 
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; FUNC2
+;
+
 	.LOC	2220
 
 FUNC2:	LDA	0,F2FLG		; FUNC 2 SAME AS FUNC 1
@@ -1753,6 +2142,11 @@ F2MAX:	SUBO	1,1
 	000422	; 002255 
 	163000	; 002256 
 	000745	; 002257 
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; FUNC3
+;
 
 	.LOC	2260
 
@@ -1797,6 +2191,11 @@ F3MAX:	SUBO	1,1
 	152520	; 002316 
 	020151	; 002317 
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; FUNC4
+;
+
 	.LOC	2320
 
 FUNC4:	LDA	0,F4FLG		; FUNC 4 ETC, ACTUALLY NEVER
@@ -1840,6 +2239,11 @@ F4MAX:	SUBO	1,1
 	042157	; 002356 
 	014157	; 002357 
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; FUNCN
+;
+
 	.LOC	2360
 
 FUNCN:	JMP	RESTR
@@ -1865,8 +2269,135 @@ FM2:	176000
 	000120	; 002376 
 	102400	; 002377 
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; Life subroutine
+;
 
-;LIFE SUBROUTINE
+; Discussion of the Life Subroutine
+
+; The following discussion will be in the form of a guided tour through
+; the listing of the life subroutine. The general operation of the life
+; game should first be considered. This is a mathematical game which is
+; based on two principle rules. It is played in a cellular space and a
+; cell is said to be alive or dead. A cell has eight possible neighbors,
+; the orthogonal and the diagonal neighbors. The two rules are: if a cell
+; is now alive and has two or three live neighbors, it will remain alive;
+; the second rule is that if a cell is dead but has exactly three live
+; neighbors, it will come alive in the next generation. The game, there-
+; fore, goes generation by generation. It gives rise to a very wide
+; variety of patterns which are stable, some oscillate, some propagate
+; through the space, some grow almost without limit, some behave in very
+; peculiar ways. It is a highly suitable routine for generating visual
+; displays and that is the reason it is used here, although there is one
+; fundamental change in the rules in order to prevent a too-dense growth
+; of patterns. The sub-routine is called each time the main program loop
+; is run. It is only carried out if there are bits in a list called the
+; live list, in other words, if there are coordinate pairs listed and said
+; to be live. NLive is the total of the live list. If you go back to
+; the previous discussion, the copy routine, copy is from a temporary
+; list which represents lamp coordinates that have been formed from switch
+; input. This temporary list is copied into the live list and NLive set to
+; equal the total. Therefore, entering the life subroutine, the first thing
+; that occurs is the initialization of all the lists. Then NLive is tested
+; for nonzero and if it is 0, the subroutine exits.
+; 
+; The first thing done is that each live coordinate pair is taken and
+; examined by generating eight offsets from it. Each offset is then compared
+; with the original live list looking for identity. Every time that an identity
+; is found, the conclusion is made by the program that the original bit
+; had a neighbor at that location. A running total is kept of these
+; neighbors. This sub-routine can be called eight times. In the sub-
+; routine in which the offsets are performed, this by the way is called
+; the L Test subroutine and it is called under the routine LEACH. Now
+; I'm going to go to the L Test subroutine before coming back and finishing
+; this first routine since it calls its own subroutine.
+; 
+; Two possible conditions can occur while in L Test. It can either find
+; that there is a neighbor, the offset cell, or that there is not. If
+; there is not a neighbor, the sub-routine has to then decide whether or
+; not it is a potential birth location and the way this is done is that the
+; offset square which did not find an identity in the original list is
+; then tested by offsetting it the eight possible ways or at least enough
+; times until you find that the first offset square has too many a
+; neighbors to make it able to be born. In other words, if the first
+; offset square were not alive to begin with, which is found out by the
+; first subroutine, you then look at its neighbors in order to see how
+; many are in the live list or how many of the first offsets are alive.
+; The subroutine will stop running once it bumps out at a total of four
+; because that conforms to the rule that if more than three are alive, it
+; will not become born. If a total of four is not found, the subroutine
+; will be run eight times. This is the B Test sub-routine will be run
+; eight times after the program returns back into the body of the L Test
+; subroutine. The total number of found live neighbors will be
+; examined and tested to see if it is less than two. The result of either-
+; of these tests is that if the first offset location had less than three
+; or more than three live neighbors, the program goes to DSGA in which
+; that location, that coordinate pair, is listed in the abort list (the
+; A List). If it had exactly three neighbors, it is listed in the birth
+; list (the B List). A listing in the B list exits to list also in the
+; abort list. The abort list is kept in order to know the number of squares
+; that cannot become born and once a square has been marked to be born, or
+; found to have too many or too few neighbors to be born, the result is the
+; same in both cases - you don't want to waste time testing that square if
+; it should be the neighbor of another in the original live list, in order
+; to make the program as efficient as possible. After these so-called B-A
+; tests have all been run calling the B Test subroutine as many times as
+; necessary and then making the determination, the program returns back
+; into the original L Test subroutine. Once the original full set of eight
+; calls of the L Test subroutine has been run, the results are evaluated
+; in terms of how many neighbors the original square had. This then leads
+; to a designation that that square may be killed if it had less than two
+; or more than three neighbors. The killing is done by making an entry on
+; a third list - the K List - but this entry is the address of the original
+; coordinate pair in the live list. We are going to come back later and kill
+; coordinate pairs by loading birth coordinate pairs on top af them, so it
+; is important to know the distinction between the live list, the abort list
+; and the birth list, which are all lists of coordinate pairs, and the kill
+; list which is a list of addresses. In this routine the L Test is finally
+; concluded and goes back to the main program which then sees if there are
+; any more in the original live list and if there are, it goes all the way
+; back to LEXAM where it then runs again the whole series of L Tests, calls
+; and the possible B Test or the B A routine with its B Tests in the
+; L Test subroutine.
+;
+; Once the original live list has been completely run, the first section
+; of the life subroutine is finished, the program goes then to CINIT.
+; 
+; This routine begins with an initialization of all the lists and then
+; the overwrite procedure is started. In this case determination is made
+; of how many are to be killed and how many are to be born. The program
+; branches in such a way as to guarantee that you will first of all kill
+; locations in the live list by means of the addresses in the kill list
+; by overwriting entries in the birth list on top of them. If you run out
+; of locations to be born while you still have locations to kill, the program
+; jumps to a routine called GARB for "garbage". The cleanup of the list
+; routine in this instance sets a pointer to the bottom of the live list
+; and entries are taken out of the bottom and transferred to overlay on
+; top of the remaining kill addresses until all of the list has been cleaned
+; up and all the rest of the locations to be killed have been killed. If
+; you run out of locations to be killed before you run out of births, the
+; births are then added on to the bottom of the live list.
+; 
+; The final section of the life sub-routine is update 2 (UPDT 2) in which
+; two important things are done. First the lists are initialized and a
+; test is made to see if they are any left in the live list. A good
+; deal of the time the life pattern will be computed to have died out and
+; NLive will be @ so it is necessary at this point to set flags which
+; affect the operation of the blob subroutine so that it will begin the
+; transition into the blob state and wait until another pattern has been
+; called on the switches. Once this flag setting occurs, if it occurs,
+; the program exits. If NLive was nonzero, the transfer routine LLP is
+; entered, in which the live list is copied into the display list. The
+; assumption has been made that most of the time life is in operation
+; the blob routine will be on the way out so that the occasional conflict
+; caused by moving the pointers around for the display list and thus
+; disturbing the blob list will just have to be lived with because the focus
+; of the viewer's attention is going to be on the pattern he is creating
+; In effect, the live list is copied into the display list, the blob
+; list, if any, added and the totals are set and the life subroutine exits
+; back to the main program.
+; 
 
 	.LOC	2400
 
@@ -2179,7 +2710,166 @@ LLP2:	LDA	1,@21
 	101005	; 002776 
 	151400	; 002777 
 
-;INSTRUMENT 1 SUBROUTINE
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; INST1: Instrument 1 subroutine
+;
+; The following discussion is a description of instrument one subroutine.
+; Instrument one subroutine is run as called by the main program and is
+; dependent on the mode control part of the main program. In the case of
+; instrument one, it is actually run all the time since it is always part
+; of the five possible modes of operation. Instrument one has two primary
+; things to do. First of all, it has to set new pitch and filter values
+; and it has to extract the data from the envelope list and prepare it to
+; hand to the function routine which is in the interrupt. It then calculates
+; an event time which is actually a subfunction of the envelope information
+; and uses this event information to determine when to actually execute the
+; new event, or when to change the pitch and the filter setting, then at the
+; point initiate the setting of the function flags so that the next time
+; around, the interrupt will output the change in envelope conditions. Just
+; to go stepwise through instrument one, the first thing you look at is if
+; instrument one flag is set. Then you look to see if TIM1 has gone negative.
+; Later in this routine, TIM1 will be set with the value of the event time,
+; and it is decremented down by the interrupt. This controls when the next
+; event will occur. Instrument one is unique in that it determines whether or
+; not modification routines are run on the list data. In the main program
+; loop, there is a flag which has four states and this flag controls which
+; modification will be run. The first time instrument one is run after
+; the flag has changed state. QMOD will detect that it has changed and
+; will send you to a routine which will load MSRPT with the pointer that
+; points to the appropriate one of three possible modify subroutines. In
+; the case that M flag one is zero (the modifier flag), this is the case
+; in which no modification is done. The three possible modifications, A
+; Mod, X Mod and R Mod, are as follows: A Mod is a simple addition of an
+; offset which is taken out of the modification list. X Mod is a process
+; of forming the exclusive OR of the data from the modification list and
+; the data from the various other lists. R Mod is adding a random number
+; which is formulated each time to the data from the other lists. The
+; first list processing that occurs is the processing of the modify list.
+; This is typical of all the lists, so we will consider it in detail.
+; 
+; This particular technique is used with all the lists, so we can put it
+; in detail. First of all, each list has two pointers that point to the
+; beginning of it. They are initially set. In the case of the M list,
+; it begins at 5700. This is slightly different from the others in that
+; is a list of only 100 octal locations. The other lists are
+; lists of 400 octal locations. MPT1A initially contains 5700 and so does
+; MPT1B. The routine loads a mask which will mask carry outs into the eighth
+; most significant bit, loads the list pointer, increments, and masks it.
+; Then it loads another accumulator with a number called MOVFL in this case,
+; which is an overflow indicator. It then negates the value of the masked
+; pointer, adds it to the overflow number and looks to see if the sign bit is
+; set. If an overflow occurred, the value of the pointer is set to zero,
+; and now we add MPT1B to the zero'd or otherwise checked operand part of
+; the pointer, and then put that value in MPT1A and load the data out of the
+; list by an indirect LDA through the pointer. Now this fetches the
+; next entry in the list, and the list will then circulate running up to
+; the overflow and resetting at zero, actually using the first value instead
+; of the zero value that the pointer is initially set to. This procedure is
+; used in instrument one, first of all to fetch out the modify instruction.
+; This modify part will only be run in instrument one. The next step would
+; be to run the oscillator list and get the next list out of that. In this
+; case we use a slightly different format, since we are running a 400 entry
+; list, 400 octal, so the mask is different, but otherwise the same as the
+; modifier. The next list servicing is the filter list, in this case, filter
+; frequency one - FILF1. The sound system is not set to use controllable "Q"
+; of the filters, but only the frequency. The "Q" is controlled by setting
+; a trimmer. In the case of oscillator one and filter frequency one, once
+; the data from the list has been fetched, looking at the listing at Location
+; 3062, PPT1A has been addressed indirectly in order to get the next entry in
+; the list. Now we look at the mod flag. If the mod flag, M Flag 1 is set,
+; we go to the MSR pointer, which has been set to one of three possible modi-
+; fication subroutines. When you come back, the data has been modified. It.
+; has been masked again, to get rid of any extraneous bits other than what's
+; in a valid argument - the right hand ten bits of the word, in this case.
+; Then the PADI location is fetched. This contains the address of the particular
+; function that you are working on, in this case, oscillator one's address is
+; zero zero zero for the first six bits of the word and that is what the
+; value of PADI is. That is added to the argument and it is put in PNEW1
+; holding register for the new value of the pitch function. Likewise,
+; filter frequency one. Envelope one is somewhat different. The envel-
+; ope data is kept in pairs of words in the list so that the list will ©
+; first fetch one word, then increment the pointer and fetch another. It
+; is important to remember that EOVFL, which is the overflow indicator for
+; the envelope list, has to be an even number, since it is very important
+; not to get the pairs staggered, since the data in the list is set, know-
+; ing that one word will be split into two particular arguments and the
+; third one will be used to control the duration, so that the second word
+; will be a third argument which will control the duration. Otherwise,
+; this is virtually the same procedure as before, with the exception that
+; the first word taken from the list is separated into the right hand ten
+; bit section, and the left hand six bit section. The left hand six bit
+; section is interpreted by instrument one as an unsigned number which is
+; the value of the displacement. The displacement is considered always to
+; be negative, since instrument one (and this is true of instrument three
+; as well) will execute ramp functions that begin at the initial value and
+; go down. Instrument two is different in that this six bit portion of the
+; first envelope data word is a signed number. The sign bit determines wheth-
+; er it is a plus or a minus displacement. We'll get to that in a minute.
+; With instrument one, this six bit number is shifted all the way to the
+; right hand part of the word and then the whole word is negated, so the
+; displacement is a sixteen bit word, but its value will only be six sig-
+; nificant bits. The original right hand ten bit part of the first word
+; is going to be the new E base value, and it is combined with the value
+; EAD1 which is the address of this particular converter that is servicing
+; envelope function one; the two portions are added together and loaded
+; into ENEW1. The event time is determined by incrementing the pointer,
+; getting the next data word out of the list, masking it with a mask which
+; limits its value. This mask can be set by the background program at
+; various times in order to provide a correlation between fast movements of
+; blob and relatively fast movements of the sound articulation. This masked
+; number, which came out of the list, is loaded into TIM1 which is used to
+; determine when the next time instrument one is called it will actually be
+; run. This number will have to be decremented down by the interrupt in
+; order to go negative, at which time instrument one is capable of running.
+; This is an attempt to let the interrupt control the rate of the instruments.
+; Obviously, if the program is heavily loaded, the interrupt will probably
+; decrement these values down to the point where they go negative before
+; instrument one gets around again, if they are fairly low values. But,
+; with moderate to large values of duration, there will not be any notice-
+; able loading until the program is really almost completely loaded down
+; with life activity, and at that point, there is so much more visual in-
+; terest going on that it probably won't be noticed.
+; 
+; Event one, then, generally speaking, determines when instrument one will
+; get to do another event. In other words, when it will get to service
+; the pitch in frequency and envelope list again.
+;
+; The final point of this routine is FSET. This is setting the function
+; values, and this is all done together because it has to be done with the
+; interrupt turned off in order to prevent accidental changing of values
+; of things in the middle of an interrupt, or having an interrupt get in
+; while you are trying to change values, (while the background program is
+; trying to change values). So, it is all compressed together to take place
+; in one series of instructions. An accumulator is set to 1909094, three
+; other accumulators are loaded, the interrupt is turned off, the sound
+; output is enabled and the first three sound outputs go out, then the re-
+; maining necessary are to set the F1BSE, which is the new base value.
+; In the case of instrument one and three, these will be values which are
+; simply set and then begin to decay downward at a rate controlled by how
+; the size of F1DSP, which is the displacement, in this case a negative
+; number that was taken out of the list, and ETOT1 in the case of instru-
+; ment one and three, is going to be 2,000, which is a large enough number
+; to mean that the greatest possible number of steps in the graph will
+; not count this number completely out. Then the flag is set telling
+; the interrupt it now has a new envelope ready to process, and the sub-
+; routine returns.
+; 
+; In the listing following instrument one, are found the modification sub-
+; routines. A Mod is simply adding two numbers together and returning
+; with the sum. X Mod is the standard data general exclusive OR routine,
+; entering the subroutine with the two numbers and returning with the exclu-
+; sive OR in an accumulator. In this particular case, I think it is accumulator
+; zero. R Mod takes a look and RANDP, which is the location on page zero, which
+; is continuously furnished with a changing random number. There are actually
+; a number of means of doing this, and the program can be patched to do either.
+; It might look at the current value of location zero, which is pretty close
+; to being random, or it might look indirectly through zero. There are a
+; number of possible routines in the main program, which, at this point,
+; have really not been evaluated as to which will produce the most satis-—
+; factory random number.
+; 
+
 ;MODIFICATION SUBROUTINES
 ; INST 1 ALWAYS RUN EACH TIME AROUND MAIN LOOP
 
@@ -2354,7 +3044,84 @@ EBUF1:	062077	; XXX TAPE should be 0
 	076376	; 003216 
 	000762	; 003217 
 
-;INSTRUMENT 2 SUBROUTINE - PITCH,2,UP-DOWN ENVELOPE
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; INST2: Instrument 2 subroutine - pitch, 2, up-down envelope
+;
+; I would like to talk about instrument two subroutine in the respects in
+; which it differs from instruments one and three. This subroutine, in
+; all other respects, is identical to instrument one, except for the manner
+; of computing envelope function arguments. In this case, a rule has
+; been defined that if an examination of the data that comes from the en-
+; velope list shows that the displacement is a negative number and the new
+; face value, after being compared with the existing base value (and that
+; is the one that exists at the moment this routine is run, since that's
+; a value that is constantly changing by the interrupt), if this difference
+; is positive, the data will be interpreted as a setting of maximum and a
+; ramp down at the rate of as many increments as displacements as are nec—
+; essary to get it down to the new value. If the displacement is up and
+; the difference is less, the new value will be set to zero and the ramp
+; will go up as many steps as necessary to get to the new.value. If the
+; displacement and the difference have the same sign, the ramp will go
+; from the current base value to the new value in the proper direction at a
+; rate dependent on how many steps of displacement are necessary to get
+; there plus or minus on an error of one unit, which will be indistinguish-
+; able out of the 64 possible volume levels.
+;
+; To recapitulate: a data word has been taken from the envelope data list,
+; and, incidentally each instrument has its own pointer in the case of
+; envelope. There is only one pitch pointer and only one modify pointer
+; and only one filter pointer, but there is an envelope pointer for each
+; instrument. The reason for this is to make the data in the envelope list
+; not always coincident, so that effect of rhythmic counterpoint will be
+; achieved. At any rate, a data word has been taken, and separated into
+; six bits on the left as the displacement, and then ten bits on the right
+; as the data. In the case of instrument two, this displacement is a signed
+; number, and the routine QSIGN determines what the sign is in the process
+; of shifting that six bits all the way to the right of the word.
+; 
+; The next routine WVG stands for “Which Value Greater", and refers to the
+; base value part of the word. First of all, the current value of function
+; two, F2BSE, is fetched, and the base value that comes out of the data list
+; will be a positive number, so that the difference is now obtained. The
+; difference is gotten and also by means of two routines in the case in which
+; one is bigger than the other, so that carry gets set in the process of con-
+; paring the numbers so that at the end of the routine, we know what the
+; absolute value of the difference is, whether it is plus or minus. In
+; other words, if the current value is greater than the value that has just
+; come out of the list, we call that the negative difference. If the cur-
+; rent value is less, we call it a positive difference. Then, in the pro-
+; cess of these two routines, WVG and CVG, it is decided that if the dif-
+; ference is plus, but the displacement is minus, you go to NVMAX set the
+; value at the full and ramp down to the current value. The corrolary to
+; that is if the displacement is plus and the difference is minus, you set
+; the value to zero and ramp up to the current value. And these ramps go
+; at the rate of the displacement, and in the direction of its sign.
+; If you go back you'll see that if it is a minus displacement, you are
+; going to ramp down, if it is a plus displacement, you will ramp up. In
+; the case where the sign of the difference and the displacement is the
+; same, the IDIV, or Integer Divide Subroutine is located at the end of
+; instrument two. It is a standard Data General division subroutine. You
+; go to it with the divisor being the displacement, or the absolute value
+; of the displacement, not the signed value. The absolute value has
+; reviously been computed and put in the location called DISPL. That's
+; the divisor, and the dividend is the absolute value of the difference
+; between the current function level and the new base value that came out
+; of the data list. You return from that subroutine with a number which
+; represents the number of steps that the interrupt routine will service the
+; data - will subtract or add the displacement to the current value each
+; time the interrupt is run. This determines the number of steps in the
+; ramp, and the value of the steps is the value of the displacement. These
+; two possibilities exit to a routine called NOENV - no envelope, and in this.
+; case the quantities are organized and copied over into the registers where
+; they will be held to their output. Event 2 is just like it would be in
+; instrument one. It takes the second data word and uses that to determine
+; the duration, or the time that must elapse before the next event of the
+; instrument. Then FSET2 routine outputs the pitch data. All this instru-
+; ment has is an oscillator and envelope data, so it outputs those, and it
+; hands the interrupt routine the numbers for the function to process.
+; That's the end of instrument two.
+; 
 
 	.LOC	3220
 
@@ -2576,8 +3343,21 @@ CC99:	SUBZ	3,3
 	061113	; 003476 
 	020524	; 003477 
 
-;INSTRUMENT 3 SUBROUTINE - PITCH 3 + 4, FILT B AND
-;ENV3, SAME AS ENV1
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; INST3: Instrument 3 subroutine - pitch 3 and 4, FILT B and
+; ENV3, same as ENV1
+;
+; Very briefly, instrument three is virtually identical to instrument one.
+; The only difference is that it has two oscillator functions - two pitch
+; numbers are prepared. In this case they will be sequential pitches, or
+; they will be sequential listings in the pitch list, so it ought to be
+; apparent that the numbers in the pitch list have to be pitches which can
+; sound concurrently as well as sequentially, and this is borne in mind
+; in deciding on them. Envelope three routine in this instrument three
+; is exactly the same as in instrument one. That concludes the discus-
+; sion of the instruments.
+; 
 
 	.LOC	3500
 
@@ -2948,8 +3728,109 @@ MDLST:	.LOC	5700
 	000024	; 005720 
 
 
-;GENERATE, MAINTAIN, AND KILL A BLOB OUTLINE
-;EXECUTIVE
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; Generate, maintain, and kill a blob outline executive
+;
+
+; The following is a description of the Blob routine.
+; 
+; Blob generates, maintains and kills a moving blob outline. It is called
+; by the executive program after the termination of a Life pattern (Life
+; subroutine).
+; 
+; There are 3 flags which control Blob'’s actions: KBF, MBF and BBF. They
+; are checked in the order given above for nonzero contents. The first
+; nonzero flag causes a jump to one of 3 parts of. Blob.
+; 
+; If BBF is found to be that flag, Blob initiates the birth of the blob.
+; This is accomplished by reading the basic pattern of lamp coordinates”
+; from the list BPAT starting from a random point within that list into
+; the list BLIS. The basic pattern consists of 32 lamp coordinates. The
+; number 32 is then placed in NBLIV, and 1 is placed in NBDIS. The NBDIS
+; of the NBLIV lamp coordinates are added to a basic displacement coordin—
+; ate ORG (origin) and placed at the tail of the display list (which starts
+; at 10201 octal) so it does not destroy any life lamp coordinates. So
+; initially only 1 lamp coordinate of the blob is displayed. But counter
+; XTIME is counted down every 0.01 second from a number stored in MRT till
+; it reaches zero, when NBDIS is incremented. This results in 2 Blob |
+; lamps to be lit. This goes on till NBDIS equals NBLIV, the pattern is
+; complete and the flag MBF is set. The basic pattern is not changed in
+; any way, until Life lamp coordinates have been read from the switches,
+; when the executive routine sets K3F. As long as KBF is set every time
+; XTIME is counted down before from -50 to 0, NBDIS is decremented by 1
+; so that one less lamp element will be displayed. This continues until
+; no blob elements remain, or until the life elements die, whichever
+; comes first.
+; 
+; At all points Blob is careful not to destroy NDBIS, the number of
+; total lamps turned on, by life and by the blob.
+; 
+; The blob also moves randomly. This is accomplished as follows: at
+; the beginning of birth a pair of moves is chosen at random from a list
+; of 16 paths. The paths, stored in the list MOVV, are in fact signed
+; increments to be added to the base displacement ORG to obtain a new
+; base displacement. They represent (in the first quadrant) the follow-
+; ing movements schematically:
+; 
+; This represents roughly angles of movement 0, /8, /4 and /8 radians
+; respectively. There are 12 more, representing the above 4 projected
+; into the other 3 quadrants.
+; 
+; Having chosen a pair of moves , which are stored in MOV1 and MOV2, the
+; first move (MOV1) is executed, the origin is incremented by adding ORG
+; to MOV1, masking out unwanted bits with LMSK2, storing the new ORG, and
+; calling the routine BDISP to add each of NBDIS lamp coordinates in BLIS
+; to the base ORG and store them in the display list. After ZTIME has
+; counted down to g from the number set in MMT the next move (MOV2) is
+; made. Thus MOV1 and MOV2 are alternately used (M1OR2 is 0 if MOVI1, lL
+; if MOV2) to move the blob around the display. When 3 pairs of moves
+; have been executed (the negative of the number in M4), a new move pair
+; is chosen at random, and so on.
+; 
+; If the pattern moves off either vertical edge it appears on the other
+; vertical side; that is, it wraps around horizontally. But an wuusual
+; situation arises if it travels off the top or bottom edge. In that
+; case, BDISP detects an illegal X (vertical) coordinate (by the way,
+; X is used for the vertical axis and y for the horizontal despite the
+; fact that's exactly backwards in conventional mathematics notation),
+; finds if the violation is on top or bottom and sets EDGEF to a 2 or
+; 1 respectively. .It then calls BMDIR to select a new pair of moves,
+; the first one of which contains a component in the opposite vertical
+; direction to the one previously used. Program control then returns
+; to BDISP to try again. The result is that Blob appears to bounce at
+; some random angle from the top and bottom edges.
+; 
+; Accessory routines include a random number generator BGR16 which replaces
+; the contents of AC$ with a random 16-bit number obtained by adding the
+; contents of location ¢ to the byte-swapped copy of location 0. An
+; extension of this is BGR0 which, on input, contains a number in n in AC0.
+; On leaving, AC% contains a random number modulo n. This is useful for
+; finding a random element from within a list of size not equal to 2 for
+; some integer m. BGRO simply calls MULT to multiply n by a random number
+; obtained from BGR16. MULT multiplies two 16-bit integer numbers in AC0
+; and AC1, and leaves the result in AC@ and ACI with ACL containing the low
+; order bits. Lastly, RSAVE and RRET save and return registers AC@ through
+; AC2 in a user specified location. The calling sequence is as follows:
+; 
+;                    JSR RSAVE
+;                    B
+;                    .
+;                    .
+;                    .
+;                    B: .BLK 3
+; 
+; where B is a storage location block of 3 locations where AC0 through AC2
+; are stored. RSAVE returns user control 2 locations following the JSR.
+; 
+; All subroutine calls destroy AC3, so many routines save AC3, immediately
+; after entry, into locations with names like BRINI or BS5.
+; 
+; All symbol name terminating with a period (like BLIS.) are pointers ~ e.g.
+; BLIS. points to BLIS-1.
+;
+; The interrupt is never disabled in the Blob routine.
+; 
 
 	.LOC	6000
 
@@ -3159,12 +4040,6 @@ BS6:	06224	; XXX TAPE should be 0
 NMOV:	1	; XXX TAPE should be 0
 K36:	36
 B5:	.BLK	3
-; XXX TAPE From the tape; not noted on listing
-; contents of B5
-	.LOC	6256
-	010000	; 006256 
-	177776	; 006257 
-	000000	; 006260 
 
 MOV.:	MOVV
 MOVV:	1
@@ -3205,12 +4080,6 @@ M1OR2:	0
 K20:	20
 K16:	16
 B6:	.BLK	3
-; XXX TAPE From the tape; not noted on listing
-; XXX Contents of B6; should be undetermined
-	.LOC	6327
-	000000	; 006327 
-	177775	; 006330 
-	000000	; 006331 
 BS3:	06527	; XXX TAPE should be 0
 BS4:	06245	; XXX TAPE should be 0
 LMSK2:	17477
@@ -3295,9 +4164,12 @@ BMSCI:	JMP	0,3
 	000006	; 006436 
 	000022	; 006437 
 
-	.LOC	6440
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; Output NBDIS lamp coordinates to lamp display list
+;
 
-;OUTPUT NBDIS LAMP COORDINATES to LAMP DISPLAY LIST
+	.LOC	6440
 
 BDISP:	STA	3,BRTN2
 	JSR	RSAVE
@@ -3345,13 +4217,6 @@ BLIZ.:	BLIS-1
 BMDJ.:	BMDIR
 BRTN2:	06246	; XXX TAPE should be 0
 B2:	.BLK	3
-; XXX TAPE From the tape; not noted on listing
-; Contents of B2; should be undefined
-	.LOC	6513
-	000000	; 006513 
-	177775	; 006514 
-	000000	; 006515 
-
 LMASL:	7477
 KYER:	10000
 R2:	0
@@ -3390,13 +4255,7 @@ BGR0:	STA	3,BS5
 	JMP	@BS5
 
 B4:	.BLK	3
-; XXX TAPE From the tape; not noted on listing
-; Contents of B4; should be undefined
-	.LOC	6551
-	000030	; 006551 
-	006131	; 006552 
-	000000	; 006553 
-R0:	05	; XXX TAPE should be 0
+R0:	0
 
 ;SETUP ROUTINES
 
@@ -3507,30 +4366,49 @@ BPAT:	2	; 3
 	401	; 1406
 	100000
 
-BS5:	06026	; XXX TAPE should be 0
+BS5:	0
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;
+; Various work areas
+;
+
+; PSW: Previous switch list
 
 	.LOC	10000
 PSW:
 
+; CSW: Current switch list
+
 	.LOC	10100
 CSW:
+
+; DL: Display list
 
 	.LOC	10200
 DL:
 
+; TMPL: Temp list, unused?
 
 	.LOC	11200
 TMPL:
 
+; LIFEL: Life list
+
 	.LOC	12000
 LIFEL:
+
+; BIRTL: Birth list
 
 	.LOC    12400
 BIRTL:
 
+; ABRTL: Abort list
+
 	.LOC	13000
 ABRTL:
+
+; KILLL: Kill list
 
 	.LOC	14000
 KILLL:
@@ -3803,9 +4681,58 @@ RSLST:	114014	; 015000
 
 ;;;;;;;;;;;;;;;;;;;;;;;
 ;
+; Testing code
+;
 ; According to the annotated listing, CLPT points here as "blob list pointer",
 ; but is not used.
 ; According to NetworkIVdocumentation2.pdf, this is the test code
+
+; The Test Program is a completely self-standing program which may be
+; loaded with the other main program parts and will co-exist with it
+; in core. Its starting location is 16000. The first routine is used
+; to light the entire display. The program then halts. Pressing
+; “Continue” will then initiate a scan by horizontal rows going upward
+; through the entire display. The program serves as a very severe test of
+; the display since the initial lighting only addresses each lamp once.
+; Therefore, if one can observe that any lamp does not light, there may be a
+; dynamic problem with the appropriate lamp-driver card and not necessarily
+; a static problem that would be obvious in normal running. The rate of
+; scanning can be varied by changing the number stored at location KDLY.
+;
+; The second routine begins at 16050 and is s used to test the converter
+; and audio units. The format of a sound output instruction consists
+; of six left-most bits which are the address of the device. The ten
+; right-most bits are the data content of the output word. In the case
+; of the sound addresses, bit 0, the left most of the left six bits will
+; always be a zero. One additional note, in the case of the six bit
+; D/A converter addresses, only the six most significant of the right
+; hand ten bits of the output word mean anything.
+; 
+; To use the program, set starting address 16050 and press start. Then
+; set the address of the desired sound address in the bits one through
+; five and the data in bits six through fifteen. Raising bit 0 switch
+; will cause that word to be output so that one can go through a series
+; of addresses loading them with a pattern of data in order to observe
+; the results.
+; 
+; The third part of the test program begins at location 16100. This
+; routine pulses the resonator addresses. The resonator addresses are
+; the upper most 32 of the 64 possible sound addresses, accordingly, bit
+; 0 of the address is always a one. In this particular routine, bit one
+; is set by the program itself so there is no need to do it with the
+; switches. This was done in order to permit use of bit 0 as a load
+; switch in the sound address test, the previous test. Operation of this
+; routine is done by starting at 16100, loading a resonator address in
+; bits one through five, ignore bits six through fifteen. The resonator
+; will then be pulsed at a rate dependent on the number and location RT.K.
+; The number at this location times .2 seconds equals the rate of
+; pulsing. The initial loading of the program sets its value to 3 so
+; that the resonators will be pulsed at a rate of about once each 6/10th
+; of a second.
+;
+; The operations of the program are exceedingly straightforward, almost
+; trivial, so I won't go into any detail as the actual coding is perfectly
+; obvious from the listing. 
 
 	.LOC	16000
 BLLST:
